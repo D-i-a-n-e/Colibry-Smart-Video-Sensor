@@ -1,0 +1,48 @@
+{
+ "arch": "eg_s",
+ "tflite": "results/archs/eg_s/eg_s_uint8.tflite",
+ "bytes": 54264,
+ "input_quantization": [
+  0.007843137718737125,
+  127
+ ],
+ "output_quantization": [
+  0.09865161776542664,
+  146
+ ],
+ "nnpa": {
+  "compiler_ok": true,
+  "config_bytes": 34784,
+  "config_words": 2174,
+  "config_buffers": 3,
+  "data_words": 10800,
+  "data_buffers": 11,
+  "cycles": 2460524,
+  "uJ": 133.1,
+  "fits": true,
+  "latency_ms": 12.3,
+  "nnpa_mW": {
+   "5fps": 0.665,
+   "10fps": 1.331,
+   "15fps": 1.996
+  }
+ },
+ "threshold": 0.6,
+ "results": {
+  "test": {
+   "threshold": 0.6,
+   "tp": 165,
+   "fp": 4,
+   "fn": 46,
+   "precision": 0.976,
+   "recall": 0.782,
+   "f1": 0.868,
+   "fp_per_image": 0.036,
+   "exact": 0.631,
+   "within_1": 0.955,
+   "mae": 0.414,
+   "counted": 169,
+   "true": 211
+  }
+ }
+}

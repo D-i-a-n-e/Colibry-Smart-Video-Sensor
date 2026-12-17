@@ -1,0 +1,80 @@
+{
+ "arch": "eg_v2",
+ "run": "results/archs/eg_v2",
+ "threshold": 0.5,
+ "clipping": "SIGMA5",
+ "input_mode": "nnpa",
+ "calibration_images": 80,
+ "results": {
+  "test": {
+   "fp32_pytorch": {
+    "threshold": 0.5,
+    "tp": 157,
+    "fp": 14,
+    "fn": 54,
+    "precision": 0.918,
+    "recall": 0.744,
+    "f1": 0.822,
+    "fp_per_image": 0.126,
+    "exact": 0.622,
+    "within_1": 0.964,
+    "mae": 0.414,
+    "counted": 171,
+    "true": 211
+   },
+   "fp32_aidge": {
+    "threshold": 0.5,
+    "tp": 157,
+    "fp": 14,
+    "fn": 54,
+    "precision": 0.918,
+    "recall": 0.744,
+    "f1": 0.822,
+    "fp_per_image": 0.126,
+    "exact": 0.622,
+    "within_1": 0.964,
+    "mae": 0.414,
+    "counted": 171,
+    "true": 211,
+    "max_abs_diff_vs_pytorch": 0.03365
+   },
+   "ptq_aidge": {
+    "threshold": 0.5,
+    "tp": 157,
+    "fp": 17,
+    "fn": 54,
+    "precision": 0.902,
+    "recall": 0.744,
+    "f1": 0.816,
+    "fp_per_image": 0.153,
+    "exact": 0.586,
+    "within_1": 0.973,
+    "mae": 0.441,
+    "counted": 174,
+    "true": 211,
+    "objectness_mean_abs_diff_vs_fp32": 0.0053
+   }
+  }
+ },
+ "output_quantization": {
+  "scale": 0.11663931608200073,
+  "zero_point": 128
+ },
+ "graphs": [
+  "aidge_graphs/fp32.mmd",
+  "aidge_graphs/ptq_int8.mmd"
+ ],
+ "clip_frames_agreement": {
+  "frames": 1211,
+  "objectness_mean_abs_diff": 0.0053,
+  "cell_f1_vs_fp32": 0.8342,
+  "cells_quantized": 7139,
+  "cells_fp32": 8599
+ },
+ "export": {
+  "folder": "results/archs/eg_v2/aidge_export",
+  "nnpa": [
+   "results/archs/eg_v2/aidge_export/dnn/aidge_model_bitstream.nnpa"
+  ]
+ }
+}

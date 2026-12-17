@@ -1,0 +1,7 @@
+# Training only (train.py, sweep.sh with SKIP_AIDGE=1, export.py, compare_archs.py), without Aidge,
+# for GPU machines where Aidge has no wheels (e.g. NVIDIA DGX Spark, arm64).
+# Install PyTorch with CUDA separately (training/gpu/README.md, "arm64 / DGX Spark").
+numpy
+pillow
+onnx
+onnxsim

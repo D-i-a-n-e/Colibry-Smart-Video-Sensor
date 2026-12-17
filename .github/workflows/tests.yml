@@ -1,0 +1,36 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install numpy pillow
+
+      - name: Compile all Python sources
+        run: python -m compileall -q training tools receiver
+
+      - name: Golden values of the background model are up to date (C == Python)
+        run: |
+          python tools/gen_bg_golden.py
+          git diff --exit-code firmware/test/bg_golden.h
+
+      - name: Firmware post-processing and background unit tests (host C compiler)
+        run: make -C firmware test
