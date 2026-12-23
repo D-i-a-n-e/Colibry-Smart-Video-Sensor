@@ -1,0 +1,20 @@
+# GPU training + Aidge flow (Python 3.12), separate from the main environment:
+#   uv venv --python 3.12 .venv-gpu
+#   uv pip install --python .venv-gpu -r training/gpu/requirements.txt
+# The Linux torch wheel from PyPI bundles CUDA: a recent NVIDIA driver is enough.
+torch>=2.5.1,<2.9          # upper bound required by aidge-interop-torch 0.10.1
+numpy
+pillow
+onnx
+onnxsim                    # folds padding into convolutions (the NNPA compiler rejects Pad)
+onnxscript
+# Aidge 0.10.1: same API as the ASYGN BikeCounter example notebook
+# (auto_assign_node_precision, quantize_network).
+aidge-core==0.10.1
+aidge-backend-cpu==0.10.1
+aidge-quantization==0.10.1
+aidge-interop-torch==0.10.1
+aidge-learning==0.10.1
+aidge-onnx==0.10.1
+# aidge_export_colibry (Aidge export to .nnpa) is not on PyPI: install it from the
+# ASYGN GitLab repository (see training/gpu/README.md).

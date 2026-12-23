@@ -1,0 +1,102 @@
+{
+ "test_set": "dataset",
+ "true_people": 211,
+ "postprocessing": {
+  "thr": 0.5,
+  "nms": 50,
+  "contain": 40,
+  "min_h": 12
+ },
+ "formats": [
+  {
+   "format": "float32 Keras",
+   "size_kB": 63.0,
+   "nnpa": "no",
+   "exact": 0.288,
+   "within_1": 0.739,
+   "mae": 1.09,
+   "counted": 92,
+   "precision": 0.913,
+   "recall": 0.398,
+   "f1": 0.554,
+   "same_count_as_float32": 1.0,
+   "objectness_mean_abs_diff": 0.0,
+   "objectness_max_abs_diff": 0.0
+  },
+  {
+   "format": "float32 TFLite",
+   "size_kB": 76.9,
+   "nnpa": "no",
+   "exact": 0.288,
+   "within_1": 0.739,
+   "mae": 1.09,
+   "counted": 92,
+   "precision": 0.913,
+   "recall": 0.398,
+   "f1": 0.554,
+   "same_count_as_float32": 1.0,
+   "objectness_mean_abs_diff": 0.0,
+   "objectness_max_abs_diff": 0.0
+  },
+  {
+   "format": "float16 TFLite",
+   "size_kB": 52.5,
+   "nnpa": "no",
+   "exact": 0.288,
+   "within_1": 0.739,
+   "mae": 1.09,
+   "counted": 92,
+   "precision": 0.913,
+   "recall": 0.398,
+   "f1": 0.554,
+   "same_count_as_float32": 1.0,
+   "objectness_mean_abs_diff": 0.0,
+   "objectness_max_abs_diff": 0.002
+  },
+  {
+   "format": "int8 dynamic range",
+   "size_kB": 56.1,
+   "nnpa": "no",
+   "exact": 0.279,
+   "within_1": 0.739,
+   "mae": 1.099,
+   "counted": 91,
+   "precision": 0.923,
+   "recall": 0.398,
+   "f1": 0.556,
+   "same_count_as_float32": 0.991,
+   "objectness_mean_abs_diff": 0.0005,
+   "objectness_max_abs_diff": 0.013
+  },
+  {
+   "format": "uint8 per-channel",
+   "size_kB": 47.3,
+   "nnpa": "no",
+   "exact": 0.288,
+   "within_1": 0.73,
+   "mae": 1.099,
+   "counted": 93,
+   "precision": 0.903,
+   "recall": 0.398,
+   "f1": 0.553,
+   "same_count_as_float32": 0.937,
+   "objectness_mean_abs_diff": 0.0021,
+   "objectness_max_abs_diff": 0.104
+  },
+  {
+   "format": "uint8 per-tensor (NNPA)",
+   "size_kB": 34.0,
+   "nnpa": "yes",
+   "exact": 0.279,
+   "within_1": 0.721,
+   "mae": 1.108,
+   "counted": 90,
+   "precision": 0.911,
+   "recall": 0.389,
+   "f1": 0.545,
+   "same_count_as_float32": 0.946,
+   "objectness_mean_abs_diff": 0.0029,
+   "objectness_max_abs_diff": 0.118
+  }
+ ]
+}
