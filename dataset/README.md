@@ -1,9 +1,15 @@
 # Evaluation datasets
 
-This folder contains the project's own test data. **It is used for evaluation
-only**: no image or clip from this folder is used for training, model
-selection, threshold selection or quantization calibration. Training uses
-COCO 2017 (see [`docs/model.md`](../docs/model.md#3-training-data)).
+This folder contains the project's own test data. No image or clip from this
+folder is used for training, for the choice of the detection threshold or for
+the quantization calibration; training uses COCO 2017 (see
+[`docs/model.md`](../docs/model.md#3-training-data)). Two design choices used
+them: the 111 still images to choose the deployed architecture among the 8
+trained ones (the lightest above 0.80 F1, [`docs/model.md` §8](../docs/model.md#8-architecture-study)),
+and frames of the first clip series, without their annotations, to choose the
+quantization clipping ([`docs/model.md` §5](../docs/model.md#5-quantization-and-export)).
+The 100 clips of the final configuration (15 fps) were recorded after these
+choices.
 
 ## 1. Still images (`images/`, `labels/`)
 

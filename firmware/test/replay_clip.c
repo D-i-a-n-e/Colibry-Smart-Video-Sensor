@@ -6,14 +6,9 @@
  * Used by tools/clip_replay.py to compare models on the clips (any model: its
  * output scale / zero point and score threshold are arguments).
  *
- *   replay_clip <frames.bin> <fps> <threshold> <out_scale> <out_zero_point> [idle_fps idle_after_ms]
+ *   replay_clip <frames.bin> <fps> <threshold> <out_scale> <out_zero_point>
  *
- * fps = the rate the clip was recorded at (every frame present). With idle_fps,
- * the low-power adaptive frame rate (main.c adapt_fps(), lp>=4) is simulated:
- * the board looks at one recorded frame in fps/idle_fps while nobody is in
- * view, and at every frame (fps = EG_LP_ACTIVE_FPS) from the first detection
- * until idle_after_ms of nothing. Frames the board would not have taken print
- * the counts unchanged.
+ * fps = the rate the clip was recorded at (every frame present).
  *
  * frames.bin:
  *   one background image (160x120 bytes): learned first, as after
@@ -61,21 +56,13 @@ int main(int argc, char **argv) {
   eg_bg_config_t bcfg;
   FILE *f;
   int flag;
-  uint32_t i, rec_fps, idle_fps = 0, idle_after_ms = 0, quiet = 0, phase = 0;
+  uint32_t i;
 
   if (argc < 6) {
     fprintf(stderr, "usage: %s frames.bin fps threshold out_scale out_zero_point\n", argv[0]);
     return 1;
   }
-  fps = rec_fps = (uint32_t)atoi(argv[2]);
-  if (argc > 7) {
-    idle_fps = (uint32_t)atoi(argv[6]);
-    idle_after_ms = (uint32_t)atoi(argv[7]);
-    if (idle_fps == 0 || rec_fps % idle_fps) {
-      fprintf(stderr, "the recording rate must be a multiple of idle_fps\n");
-      return 1;
-    }
-  }
+  fps = (uint32_t)atoi(argv[2]);
 
   eg_default_config(&cfg);                 /* = main.c */
   cfg.out_scale = (float)atof(argv[4]);
@@ -121,18 +108,9 @@ int main(int argc, char **argv) {
     eg_bg_sample_image(&bgm, img);
     eg_bg_frame(&bgm, NULL, 0);
   }
-  if (idle_fps) {                          /* the room is empty: start at the idle rate */
-    fps = idle_fps;
-    apply_fps();
-  }
 
   while ((flag = fgetc(f)) != EOF) {
     if (fread(img, 1, sizeof(img), f) != sizeof(img) || fread(grid, 1, sizeof(grid), f) != sizeof(grid)) break;
-    if (idle_fps && fps != rec_fps && (phase++ % (rec_fps / idle_fps)) != 0) {
-      /* idle rate: the board does not take this frame */
-      printf("%u %u %u 0\n", (unsigned)eg.count_in, (unsigned)eg.count_out, eg_visible_people(&eg));
-      continue;
-    }
     if (flag) {                            /* = main.c skip_frame */
       eg_process_skipped(&eg);
       printf("%u %u %u 0\n", (unsigned)eg.count_in, (unsigned)eg.count_out, eg_visible_people(&eg));
@@ -145,21 +123,6 @@ int main(int argc, char **argv) {
     eg_track(&eg);
     eg.no_new_tracks = 0;
     eg_bg_update(&bgm, &eg);
-    if (idle_fps) {                        /* = main.c adapt_fps() */
-      uint8_t t, busy = eg.n_dets > 0;
-      for (t = 0; t < EG_MAX_TRACKS && !busy; t++)
-        busy = eg.tracks[t].active && !eg.tracks[t].is_static;
-      busy |= bgm.state != EG_BG_READY;
-      if (busy) {
-        quiet = 0;
-        if (fps != rec_fps) { fps = rec_fps; apply_fps(); }
-      } else if (fps != idle_fps && ++quiet >= frames_for_ms(idle_after_ms, 1000)) {
-        quiet = 0;
-        fps = idle_fps;
-        apply_fps();
-        phase = 1;                         /* next idle frame: 1 s from now */
-      }
-    }
     printf("%u %u %u %u\n", (unsigned)eg.count_in, (unsigned)eg.count_out, eg_visible_people(&eg),
            (unsigned)eg.n_dets);
   }

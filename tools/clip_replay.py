@@ -31,12 +31,6 @@ For every clip marked "done" in tools/annotate_clip.py, and every model:
 Clips need an image for every frame the board processed: the PC preview keeps
 up with about 2-4 fps (frames without an image are replayed as skipped and
 counted in 'missing'). Options:
-  --adaptive      simulate the low-power frame rate of the final firmware
-                  (lp>=4: EG_LP_IDLE_FPS while nobody is in view, every frame
-                  from the first detection, back after EG_LP_IDLE_AFTER_MS);
-                  clips recorded at EG_LP_ACTIVE_FPS (live_web.py --fps 4).
-                  The switch depends on each model's detections, so it is
-                  simulated per model.
   --images-only   clips recorded faster than the PC could follow: replay only
                   the recorded images, at their measured rate (fair between
                   models, but not the board's frame rate; no replay check).
@@ -64,11 +58,6 @@ from model_runner import (AIDGE_PREFIX, aidge_available, deployed_model_spec, lo
                           model_path, resolve, short_name)
 
 IMG_H, IMG_W = 120, 160
-
-
-def app_define(name):
-    m = re.search(rf"#define\s+{name}\s+([0-9.]+)", (FW / "app_config.h").read_text())
-    return m.group(1)
 
 
 def app_threshold():
@@ -111,9 +100,7 @@ def default_models():
             ("edgeguard_v3 Aidge", "aidge:results/archs/eg_v2", app_threshold()),
             ("edgeguard_v3 TFLite", "model/edgeguard_v3_uint8.tflite", app_threshold()),
             ("eg_s Aidge", "aidge:results/archs/eg_s", arch_threshold("eg_s")),
-            ("eg_s TFLite", "results/archs/eg_s/eg_s_uint8.tflite", arch_threshold("eg_s")),
-            ("edgeguard_v2 (legacy)", "model/legacy/edgeguard_v2_uint8.tflite", 0.5),
-            ("edgeguard_coco (legacy)", "model/legacy/edgeguard_coco_uint8.tflite", 0.5)]
+            ]
     seen, out, skipped = set(), [], []
     with_aidge = aidge_available()
     for name, spec, thr in cand:
@@ -205,7 +192,7 @@ def run_model(model: str, frames, cache):
     return cache[key]
 
 
-def replay(exe: Path, tmp: Path, frames, bg, model, thr, fps, cache, adaptive=None):
+def replay(exe: Path, tmp: Path, frames, bg, model, thr, fps, cache):
     grids, imgs, (scale, zp) = run_model(model, frames, cache)
     blank_img = np.zeros((IMG_H, IMG_W), np.uint8).tobytes()
     blank_grid = bytes(30 * 40 * 5)
@@ -218,8 +205,6 @@ def replay(exe: Path, tmp: Path, frames, bg, model, thr, fps, cache, adaptive=No
             else:
                 fh.write(b"\1" + blank_img + blank_grid)
     cmd = [str(exe), str(binf), str(fps), repr(thr), repr(scale), str(zp)]
-    if adaptive:
-        cmd += [str(adaptive[0]), str(adaptive[1])]
     out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout.split("\n")
     rows = [tuple(map(int, ln.split())) for ln in out if ln.strip()]
     events, prev = [], (0, 0)
@@ -272,7 +257,6 @@ def main():
                     help="model the board ran during clips whose log has no EG_MODEL line (replay check)")
     ap.add_argument("--tol", type=float, default=2.0, help="time tolerance to match a crossing (s)")
     ap.add_argument("--fps", type=int, default=0, help="board frame rate (default: from each clip's UART log)")
-    ap.add_argument("--adaptive", action="store_true", help="simulate the lp>=4 adaptive frame rate")
     ap.add_argument("--images-only", action="store_true",
                     help="replay only the recorded images, at their measured rate")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "clips" / "replay.json")
@@ -303,15 +287,6 @@ def main():
                 span = kept[-1]["t"] - kept[0]["t"] if len(kept) > 1 else 1.0
                 fps = args.fps or max(1, round((len(kept) - 1) / max(span, 1e-3)))
                 frames = [dict(f, skip=False, det=None) for f in kept]
-            adaptive = None
-            if args.adaptive:
-                idle, act = int(app_define("EG_LP_IDLE_FPS")), int(app_define("EG_LP_ACTIVE_FPS"))
-                if fps != act:
-                    print(f"WARNING {d.name}: recorded at {fps} fps, the final firmware runs at {act} fps "
-                          f"when someone is in view (record with live_web.py --fps {act})")
-                if fps % idle:
-                    sys.exit(f"{d.name}: {fps} fps is not a multiple of the idle rate {idle} fps")
-                adaptive = (idle, int(app_define("EG_LP_IDLE_AFTER_MS")))
             truth = [{"t": e["t"], "dir": e["dir"]} for e in json.loads((d / "truth.json").read_text())["events"]]
             n_img = sum(f["img"] is not None for f in frames)
             missing = sum(f["img"] is None and not f["skip"] for f in frames)
@@ -322,11 +297,11 @@ def main():
                   f"{sum(f['skip'] for f in frames)} skipped by the board")
             board_model = clip_board_model(d, recorded)
             for name, path, thr in models:
-                ev, rows = replay(exe, tmp, frames, bg, path, thr, fps, cache, adaptive)
+                ev, rows = replay(exe, tmp, frames, bg, path, thr, fps, cache)
                 r = score(d.name, truth, ev, args.tol)
                 r["missing_pct"] = round(100 * missing / len(frames), 1)
                 report["per_model"][name].append(r)
-                if path == board_model and not args.images_only and not args.adaptive:
+                if path == board_model and not args.images_only:
                     bev = board_events(frames)
                     tp, fp, fn, _ = match(bev, ev, 1.0)
                     both = [(f["det"], row) for f, row in zip(frames, rows) if f["det"] is not None]

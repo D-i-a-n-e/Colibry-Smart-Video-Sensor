@@ -11,17 +11,6 @@ Every model keeps the firmware contract: 160 × 120 grayscale input, 30 × 40 ×
 output grid. A model produced here can be deployed on the board without any
 change to the C code.
 
-## Improvements over the legacy Keras pipeline (`training/train_edgeguard.py`)
-
-| | Legacy pipeline | This package |
-|---|---|---|
-| Data | 3,000 COCO images with people + 1,000 without | all eligible COCO images: ≈ 31,000 with people + 10,000 without (`--full`) |
-| Training | Keras on CPU, 60 epochs, no batch normalization | PyTorch on GPU, 150 epochs, batch normalization folded at export, AdamW, weight EMA, mixed precision |
-| Augmentation | flip, contrast, zoom-out, mosaic | same + zoom-in, blur, low resolution, vignetting, noise (closer to the board camera) |
-| Architecture | one (16 k parameters) | 8 architectures, from 34 µJ to 522 µJ per inference |
-| Threshold | fixed at 0.5 | the one that maximises F1 on COCO val |
-| Quantization | TFLite uint8 per-tensor | **Aidge** PTQ and TFLite uint8 per-tensor, on the same 300 calibration images |
-
 ## Compared architectures
 
 All architectures use NNPA operators only (standard, pointwise and depthwise
@@ -76,36 +65,39 @@ uv venv --python 3.12 .venv-gpu
 uv pip install --python .venv-gpu -r training/gpu/requirements.txt
 ```
 
+`requirements-lock.txt` pins the exact versions of the environment
+`EdgeGuard.ipynb` was run in (Linux x86_64); use it instead of
+`requirements.txt` to reproduce that environment.
+
 Check that PyTorch sees the GPU (prints `True` and the GPU name):
 
 ```bash
 .venv-gpu/bin/python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name())"
 ```
 
-Repository environment (`.venv`, TensorFlow + `nnpa-compiler`), for step 6:
-
-```bash
-uv venv --python 3.12
-uv pip install -r requirements.txt
-```
-
 **Aidge export to ColibryNPU.** The `aidge_export_colibry` package is not on
 PyPI. Install it into `.venv-gpu` from the ASYGN GitLab repository
-(`gitlab.eclipse.org/eclipse/aidge/aidge_export_colibry`, access granted by
-ASYGN), for example from a local clone:
+(`gitlab.eclipse.org/eclipse/aidge/aidge_export_colibry`):
 
 ```bash
-uv pip install --python .venv-gpu -e ../aidge_export_colibry
+uv pip install --python .venv-gpu git+https://gitlab.eclipse.org/eclipse/aidge/aidge_export_colibry.git@162a4c7ae5954ebfab02150c377f2e8160832e82
 ```
 
+or, from a local clone, `uv pip install --python .venv-gpu -e ../aidge_export_colibry`.
+
+Commit `162a4c7` is the one the deployed bitstream was checked with: from the
+model of `results/archs/eg_v2`, `aidge_flow.py` and `EdgeGuard.ipynb` export a
+`.nnpa` identical to `model/edgeguard_v3_aidge.nnpa` (md5
+`9168823eeedf174a90cf4f84c34787cd`). It requires Aidge 0.10.0.post3, the
+version pinned in `requirements.txt`.
+
 Without it, everything else works (training, Aidge quantization, metrics);
-only the `.nnpa` export by Aidge is skipped. The TFLite route (step 6) always
-produces a `.nnpa` for the board.
+only the `.nnpa` export by Aidge is skipped.
 
 ### arm64 machines (e.g. NVIDIA DGX Spark)
 
 Aidge wheels are published for x86_64 and Windows only. On arm64, run
-**training only** (steps 2 to 4 with `SKIP_AIDGE=1`), then run steps 5 and 6 on
+**training only** (steps 2 to 4 with `SKIP_AIDGE=1`), then run step 5 on
 an x86_64 PC after copying the `runs/<arch>/` folders. The arm64 PyTorch wheel
 on PyPI has no CUDA: use the PyTorch index (CUDA 13).
 
@@ -150,7 +142,8 @@ Options: `--epochs 150` (default), `--batch 256`, `--workers 8`,
 The script logs the loss every epoch and the COCO val F1 (firmware
 post-processing, several thresholds) every 5 epochs, and keeps the best epoch.
 At the end it reports COCO val and, **for information only**, the repository
-test set (`dataset/`, never used for training or selection). Outputs in
+test set (`dataset/`, not used for training, nor for the choice of the
+epoch or of the threshold). Outputs in
 `runs/<arch>/`:
 
 | File | Content |
@@ -159,8 +152,8 @@ test set (`dataset/`, never used for training or selection). Outputs in
 | `log.csv` | loss and F1 per epoch |
 | `metrics.json` | COCO val and test results per threshold, chosen threshold |
 | `<arch>.onnx` | folded network: Conv, Relu, Add only (network graph, open with [Netron](https://netron.app)) |
-| `<arch>_deploy.npz` | folded weights for step 6 |
-| `calib.npz` | 300 calibration images (shared by Aidge and TFLite) |
+| `<arch>_deploy.npz` | folded weights, with reference inputs and outputs |
+| `calib.npz` | 300 calibration images for the Aidge quantization |
 
 Duration: about 30 minutes to 2 hours per architecture depending on the GPU
 and CPU.
@@ -189,10 +182,11 @@ the comparison table is written at the end. Logs: `runs/<arch>/train.out` and
 
 It writes `results/compare_archs.md` and `.json`: for each architecture,
 parameters, MACs, NNPA energy and power, latency, maximum frame rate, COCO val
-F1, test F1 and counting metrics, F1 after Aidge and TFLite quantization, and
+F1, test F1 and counting metrics, F1 after Aidge quantization, and
 whether it lies on the **Pareto front** (no other architecture is both cheaper
 and more accurate). The recommended model is the best COCO val F1 under the
-energy budget; the test set never takes part in the choice.
+energy budget (COCO val only). The deployed architecture, `eg_v2`, was chosen
+on the test F1: the lightest above 0.80 ([`docs/model.md` §8](../../docs/model.md#8-architecture-study)).
 
 ## 5. Aidge flow (challenge method)
 
@@ -232,7 +226,7 @@ Without the COCO folder only the test set is evaluated; `--coco-val -1` skips
 COCO explicitly.
 
 Choice of the clipping mode for `eg_v2` (agreement of the cells above the
-threshold with FP32 on 1,211 clip frames; TFLite route: 0.838): MAX 0.578,
+threshold with FP32 on 1,211 clip frames): MAX 0.578,
 MSE 0.683, SIGMA3 0.748, AA 0.797, SIGMA4 0.832, SIGMA5 0.834. Details and the
 effect on counting in [`docs/model.md` §5](../../docs/model.md#5-quantization-and-export).
 
@@ -250,33 +244,14 @@ is not reproduced correctly (wrong outputs). The script therefore gives Aidge
 the model with batch normalization already folded into the convolutions, which
 computes the same function.
 
-## 6. uint8 model for the board (TFLite route)
-
-In the repository environment (`.venv`), after copying `runs/<arch>/` if
-needed:
-
-```bash
-uv run python training/gpu/to_tflite.py runs/eg_v2 --compile
-```
-
-The script rebuilds the network in Keras from the folded weights and checks
-that it matches PyTorch, applies cross-layer equalization (exact, the output
-does not change), converts it to an **asymmetric per-tensor uint8** TFLite
-model calibrated on the same 300 images, compiles it with `nnpa-compiler` and
-measures the same metrics (`runs/<arch>/tflite.json`).
-
-The model takes the raw camera bytes: the normalisation `x / 127.5 − 1` is
-carried by the input quantization parameters (scale 2/255, zero point 127).
-
 Deployment on the board is described in
 [`docs/getting_started.md`](../../docs/getting_started.md#10-deploying-a-new-model).
 
-## 7. Results to keep
+## 6. Results to keep
 
 `runs/` is not versioned. The repository keeps, for each trained architecture,
 `results/archs/<arch>/` (training log and curves, metrics, ONNX graph, weights,
-calibration images, Aidge log, metrics and graphs; for `eg_v2` and `eg_s` also
-the uint8 models), plus:
+calibration images, Aidge log, metrics and graphs), plus:
 
 - `results/compare_archs.md` / `.json`: architecture comparison and Pareto front;
 - `results/arch_costs.json`: cycles, energy and memory of each architecture;
@@ -296,7 +271,6 @@ the uint8 models), plus:
 | `nnpa_cost.py` | cycles, energy and memory per architecture (`nnpa-compiler`) |
 | `aidge_flow.py` | Aidge flow: FP32 → PTQ → ColibryNPU export, performance at each step |
 | `aidge_model.py` | Aidge model of a run (import, NNPA input adaptation, PTQ, int8 inference), shared with the evaluation tools |
-| `to_tflite.py` | Keras twin → TFLite uint8 per-tensor → `.nnpa` (firmware route) |
 | `compare_archs.py` | comparison table, Pareto front, selection under an energy budget |
 | `plot_results.py` | documentation figures (quantization, accuracy vs energy, training curves) |
 | `sweep.sh` | trains and compares several architectures, one queue per GPU |

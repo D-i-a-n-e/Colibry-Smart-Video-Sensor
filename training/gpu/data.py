@@ -4,8 +4,7 @@ Folder format (made by training/build_coco_160x120.py):
     <root>/images/<split>/*.png   160x120 grey
     <root>/labels/<split>/*.txt   "0 cx cy w h" per person, normalised; empty = nobody
 
-The encoding and the augmentation are those of training/train_edgeguard.py
-(the Keras model on the board), so results stay comparable; added here:
+Augmentation: flip, contrast, zoom-out, mosaic, zoom-in, and
 sensor-like degradations (blur, down/up-sampling, noise, vignetting) that bring
 COCO photos closer to the PAG7920LT camera.
 """
@@ -19,7 +18,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-try:                    # torch is only needed for training (not for to_tflite.py)
+try:                    # torch is only needed for training
     import torch
     _Dataset = torch.utils.data.Dataset
 except ImportError:     # pragma: no cover
@@ -71,7 +70,7 @@ def load_split(roots, split):
 
 
 def load_val(roots, n=500, seed=0):
-    """COCO validation subset used to compare FP32 / Aidge / TFLite on the same images:
+    """COCO validation subset used to compare FP32 / Aidge on the same images:
     uint8 images and pixel boxes. n = 0 -> all."""
     roots = [Path(r) for r in roots]
     if not any((r / "images" / "val").exists() for r in roots):

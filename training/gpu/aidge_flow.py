@@ -11,7 +11,7 @@ Same steps and settings as the ASYGN example aidge_export_colibry/examples/
   2. FP32 inference in Aidge, compared with PyTorch;
   3. post-training quantization (aidge_quantization.quantize_network,
      8-bit activations and weights, 32-bit biases, per-tensor, SIGMA5 clipping by
-     default; the notebook uses MAX) calibrated on calib.npz (the same 300 images as to_tflite.py);
+     default; the notebook uses MAX) calibrated on calib.npz (300 COCO training images);
   4. quantized inference in Aidge and the same metrics, so the loss due to
      quantization is measured on the same images with the same post-processing;
      plus the agreement with the FP32 network on the frames of the recorded
@@ -79,8 +79,7 @@ def main():
                          "-1 = none). Skipped automatically when --data has no images/val.")
     ap.add_argument("--test", type=Path, default=ROOT / "dataset", help="own test set (report only)")
     ap.add_argument("--clipping", default=DEFAULT_CLIPPING,
-                    help="PTQ clipping: SIGMA5 (default: closest to FP32 on the clip frames for eg_v2, "
-                         "as close as the TFLite route), MAX (the notebook's), MSE, KL, AA, SIGMA3, SIGMA4")
+                    help="PTQ clipping: SIGMA5 (default: closest to FP32 on the clip frames for eg_v2), MAX (the notebook's), MSE, KL, AA, SIGMA3, SIGMA4")
     ap.add_argument("--clips", type=Path, default=ROOT / "dataset" / "clips",
                     help="recorded clips whose frames measure the agreement with FP32 (every 4th frame)")
     ap.add_argument("--input-mode", choices=INPUT_MODES, default="nnpa",
@@ -202,8 +201,11 @@ def main():
                   "(see training/gpu/README.md), then run this script again. Everything else above is valid.")
         if aidge_export_colibry:
             x0, _ = batches(next(iter(sets.values()))[0][:1], quantized=True, input_mode=args.input_mode)
-            inp = aidge_core.Tensor(x0[0][:1])
+            inp = aidge_core.Tensor(np.ascontiguousarray(x0[0][:1]))
             inp.to_dtype(aidge_core.dtype.int8)
+            # one forward pass with the export's input (batch 1): the export needs the tensor sizes
+            ptq.forward_dims(dims=[[1, 1, 120, 160]], allow_data_dependency=True)
+            aidge_core.SequentialScheduler(ptq).forward(True, [inp])
             aidge_core.fuse_to_metaop(ptq, "@NNPA")
             folder = aidge_export_colibry.export(graph=ptq, input_tensors=[inp], dtype="int8")
             folder = Path(folder) if folder else Path("export_graph_int8_colibry")

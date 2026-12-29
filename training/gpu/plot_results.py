@@ -5,7 +5,7 @@
 
 Inputs:  results/compare_archs.json, results/archs/<arch>/log.csv
 Outputs: docs/figures/
-  quantization_f1.png      test F1 at each step: FP32 PyTorch, Aidge PTQ, uint8 TFLite (NNPA)
+  quantization_f1.png      test F1 at each step: FP32 PyTorch, Aidge PTQ
   accuracy_vs_energy.png   COCO val F1 against NNPA energy per inference (8 architectures)
   training_<arch>.png      training loss and COCO val F1 per epoch
 """
@@ -45,14 +45,13 @@ def style(ax):
 def plot_quantization(rows, out: Path):
     """Dot plot: one row per architecture, one marker per stage."""
     stages = [("test_f1", "FP32 (PyTorch)", "o"),
-              ("aidge_ptq_f1", "8-bit PTQ (Aidge)", "s"),
-              ("uint8_tflite_f1", "uint8 TFLite (deployed route)", "D")]
+              ("aidge_ptq_f1", "8-bit PTQ (Aidge)", "s")]
     fig, ax = plt.subplots(figsize=(7.5, 4.2), dpi=200)
     names = [r["arch"] for r in rows]
     for i, (key, label, marker) in enumerate(stages):
         xs = [r.get(key) for r in rows]
         pts = [(x, y) for y, x in enumerate(xs) if x is not None]
-        ax.scatter([p[0] for p in pts], [p[1] + (i - 1) * 0.18 for p in pts], s=42, marker=marker,
+        ax.scatter([p[0] for p in pts], [p[1] + (i - 0.5) * 0.24 for p in pts], s=42, marker=marker,
                    color=SERIES[i], edgecolor="white", linewidth=1.2, label=label, zorder=3)
     ax.set_yticks(range(len(names)))
     ax.set_yticklabels([f"{n} (deployed)" if n == DEPLOYED else n for n in names], color=TEXT)

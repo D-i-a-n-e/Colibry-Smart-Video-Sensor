@@ -3,9 +3,7 @@
 The same spec builds:
   * a PyTorch model for training (convolutions + BatchNorm + ReLU),
   * a deployable PyTorch model with BatchNorm folded into the convolutions
-    (what Aidge and the NNPA compiler receive),
-  * an identical Keras model (training/gpu/to_tflite.py) for the uint8 TFLite
-    route used by the firmware tools.
+    (what Aidge and the NNPA compiler receive).
 
 Only ColibryNPU operators are used: Conv2D (standard, pointwise, depthwise),
 BatchNorm (folded), ReLU and Add. No pooling, no upsampling, no concatenation.
@@ -94,9 +92,9 @@ def bike_counter():
 # Architectures compared by compare_archs.py. Cost (NNPA cycles, energy, memory)
 # depends only on the architecture: see results/arch_costs.json (nnpa_cost.py).
 ARCHS = {
-    # lighter than the current model (energy budget of the "legendary" level)
+    # lighter than eg_v2
     "eg_xs":  lambda: edgeguard_family(8, ((24, 6),)),
-    # current on-board model (training/edgeguard_model.py), retrained with BatchNorm
+    # deployed model
     "eg_v2":  lambda: edgeguard_family(16, ((32, 8),)),
     # same budget class, deeper/wider trade-offs
     "eg_s":   lambda: edgeguard_family(16, ((32, 4), (48, 6))),

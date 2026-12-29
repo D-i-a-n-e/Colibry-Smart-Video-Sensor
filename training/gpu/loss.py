@@ -1,4 +1,4 @@
-"""Detection loss, a PyTorch port of detection_loss() in training/train_edgeguard.py.
+"""Detection loss.
 
 objectness: positives + top-64 hard negatives + mean over all negatives
             (cells in the ignore zone around each person are skipped);

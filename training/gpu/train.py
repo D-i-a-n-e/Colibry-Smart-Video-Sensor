@@ -10,10 +10,10 @@ What it does
      split with the firmware post-processing, at several thresholds; keeps the
      epoch with the best F1 (best.pt);
   3. at the end, reports the best model on COCO validation and, for information
-     only, on the repository's own test set (dataset/, never used for training
-     or for choosing anything);
+     only, on the repository's own test set (dataset/, not used for training,
+     nor for the choice of the epoch or of the threshold);
   4. exports what the next steps need (export.py): BatchNorm folded, ONNX,
-     weights .npz for the Keras/TFLite route, calibration images.
+     folded weights .npz, calibration images.
 
 Outputs in --out (default runs/<arch>): best.pt, last.pt, log.csv,
 metrics.json, <arch>.onnx, <arch>_deploy.npz, calib.npz.

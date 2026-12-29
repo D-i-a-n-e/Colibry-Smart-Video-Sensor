@@ -1,8 +1,8 @@
 """Metrics computed with the firmware post-processing.
 
-Detections come from compare_formats.postprocess(), the Python copy of
-firmware/edgeguard_postproc.c (checked equal to the C code on every image by
-training/compare_formats.py), with the settings of firmware/app_config.h.
+Detections come from postproc.postprocess(), the Python copy of
+firmware/edgeguard_postproc.c (EdgeGuard.ipynb, step 3.7, gets the same results
+with the C code), with the settings of firmware/app_config.h.
 Matching and counting are those of training/evaluate.py, so every number here
 is comparable with the rest of the repository.
 """
@@ -16,7 +16,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "training"))
 import evaluate as EV           # noqa: E402
-import compare_formats as CF    # noqa: E402
+import postproc as CF           # noqa: E402
 
 THRESHOLDS = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
 

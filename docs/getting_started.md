@@ -87,7 +87,6 @@ cat /dev/ttyUSB2 | tee uart.log
 ```bash
 make -C firmware test                 # post-processing and background unit tests
 .venv-gpu/bin/python training/evaluate.py    # deployed (Aidge) model + firmware post-processing on the test images
-uv run python training/evaluate.py --model model/edgeguard_v3_uint8.tflite   # same network, TFLite route
 ```
 
 Expected: `All tests passed` and `test_bg: all passed`; the evaluation prints
@@ -97,21 +96,12 @@ the metrics of [`evaluation.md`](evaluation.md#1-still-image-test-set).
 
 The firmware loads the compiled model from external flash at address `0x20000`.
 
-Back up the area first (read-only):
-
-```bash
-uv run python tools/read_flash_backup.py --address 0x20000 --size 0x10000 --output flash_0x20000_backup.bin
-```
-
 Write the model (the path is relative to `firmware/`). The deployed model is
 the Aidge bitstream; `firmware/model_params.h` is generated for it:
 
 ```bash
 uv run make -C firmware nnpa bitstream=../model/edgeguard_v3_aidge.nnpa
 ```
-
-To go back to the TFLite route (`model/edgeguard_v3_uint8.tflite.nnpa`),
-regenerate `firmware/model_params.h` for it as well (section 10).
 
 ## 5. Verifying on-board inference
 
@@ -148,9 +138,7 @@ model run on the PC (GPU environment, which has Aidge):
 Expected: `Model ID: 0x4934 in flash = model/edgeguard_v3_aidge.nnpa`, then
 `MATCH: board inference agrees with the PC model using layout HWC_PAD8`.
 Measured: mean difference 2.08 LSB, 72 % of the output bytes within ±2 and
-92 % within ±5 (the NNPA and the Aidge CPU kernels round differently; the
-TFLite route is bit-exact). For the TFLite bitstream:
-`uv run python tools/calibrate_ofmap_layout.py uart_calib.log model/edgeguard_v3_uint8.tflite`.
+92 % within ±5 (the NNPA and the Aidge CPU kernels round differently).
 
 If another layout is reported, regenerate `firmware/model_params.h`:
 
@@ -192,7 +180,7 @@ uv run python tools/live_web.py
 Open http://127.0.0.1:8000. The page shows the 160 × 120 frame seen by the
 NNPA, the counting line, the detections with their scores (green: kept; dashed
 red: rejected by the background model), the board counters, and buttons to
-reset the counters, relearn the background, run a guided walk test and record
+reset the counters, relearn the background and record
 clips. Only one tool can use the probe at a time. Clips are saved in
 `dataset/clips/aidge_15fps/` (final model and frame rate); for another
 configuration, give its folder name with `--clips-subset`, e.g.
@@ -272,15 +260,13 @@ Testing standalone operation while still wired:
    receiver page.
 2. While the probe is connected it back-feeds the board through its signal
    lines: the board may keep running with S1 OFF. To check true battery
-   operation, unplug the probe, remove J1, connect the battery (or the PPK2 in
-   source mode on J6) and switch S1 ON. The receiver page must show a new boot
+   operation, unplug the probe, remove J1, connect the battery on J6 and switch S1 ON. The receiver page must show a new boot
    followed by heartbeats every 30 s.
 
 Do not power the board from USB and from a battery at the same time.
 
-Power measurement with the PPK2 (Source Meter, 2 V on EXT_VBAT/GND J2, probe
-disconnected, firmware booting from flash) is described in
-[`power.md`](power.md#ppk2-measurement-procedure).
+The battery current measured with this firmware is given in
+[`power.md`](power.md#measured-battery-current-at-15-fps).
 
 ## 10. Deploying a new model
 
@@ -289,12 +275,19 @@ A new model must keep the contract of [`model.md`](model.md#1-model-contract)
 Example with `eg_s`:
 
 ```bash
-uv run python training/evaluate.py --model results/archs/eg_s/eg_s_uint8.tflite --thresholds 0.5,0.6
-uv run make -C firmware nnpa bitstream=../results/archs/eg_s/eg_s_uint8.tflite.nnpa
+.venv-gpu/bin/python training/gpu/aidge_flow.py results/archs/eg_s     # quantization and export
+.venv-gpu/bin/python training/gen_model_params.py aidge:results/archs/eg_s \
+    --nnpa results/archs/eg_s/aidge_export/dnn/aidge_model_bitstream.nnpa --name eg_s_aidge --layout HWC_PAD8
+uv run make -C firmware nnpa bitstream=../results/archs/eg_s/aidge_export/dnn/aidge_model_bitstream.nnpa
 ```
 
-Then verify the output layout (section 5) with the new `.tflite`, regenerate
-`firmware/model_params.h` with `training/gen_model_params.py`, set
+`firmware/model_params.h` holds the output quantization, the md5 and the model
+ID of one bitstream. `make nnpa` refuses to flash another bitstream and
+`make all` stops if the bitstream has changed (`check_model: FAILED`): generate
+`model_params.h` first, as above (`force_model=1` skips the check, for a test).
+At boot the firmware also prints `EG_MODEL_MISMATCH` if the model in flash is
+not the one it was built for. Then verify the output layout (section 5) with
+the new model (`aidge:results/archs/eg_s`), set
 `EG_SCORE_THRESHOLD` to the model's `chosen_threshold`
 (`results/archs/<arch>/metrics.json`) and rebuild the firmware. Training a new
 model is described in [`training/gpu/README.md`](../training/gpu/README.md).

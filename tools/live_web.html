@@ -6,7 +6,7 @@
 <title>EdgeGuard Live</title>
 <style>
   :root { --bg:#111418; --panel:#1b2027; --ink:#e8eaed; --dim:#8b949e; --ok:#3fb950;
-          --warn:#d29922; --bad:#f85149; --walk:#1f6feb; }
+          --warn:#d29922; --bad:#f85149; }
   * { box-sizing:border-box; }
   body { margin:0; padding:16px; background:var(--bg); color:var(--ink);
          font:15px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
@@ -26,38 +26,21 @@
   .stats dt { color:var(--dim); } .stats dd { margin:0; }
   .counts { display:flex; gap:24px; font-size:40px; font-weight:700; font-variant-numeric:tabular-nums; }
   .counts small { display:block; font-size:13px; font-weight:500; color:var(--dim); }
-  #prompt { grid-column:1 / -1; border-radius:10px; padding:22px; text-align:center; background:var(--panel); }
-  #prompt .msg { font-size:clamp(28px, 5vw, 56px); font-weight:800; letter-spacing:.01em; }
-  #prompt .cd { font-size:clamp(40px, 8vw, 96px); font-weight:800; font-variant-numeric:tabular-nums; }
-  #prompt .sub { color:var(--dim); }
-  #prompt.empty { background:#3a2a0c; } #prompt.walk_lr, #prompt.walk_rl { background:var(--walk); }
-  #prompt.sit { background:#1d4d2b; } #prompt.leave { background:#4a2f5e; } #prompt.prep { background:#2b3138; }
-  #prompt.done { background:#1d4d2b; }
   button { font:inherit; font-weight:600; padding:10px 18px; border-radius:6px; border:0; cursor:pointer; }
-  #start { background:var(--ok); color:#06210f; } #stop { background:var(--bad); color:#fff; }
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   .note { color:var(--dim); font-size:13px; }
   .s-ok { color:var(--ok); } .s-warn { color:var(--warn); }
   button.sel { outline:3px solid var(--ink); }
   .ghost { background:#2b3138; color:var(--ink); }
-  #recP { background:#1f6feb; color:#fff; } #recN { background:#8957e5; color:#fff; }
   .recbar { display:none; align-items:center; gap:8px; font-weight:700; color:var(--bad); }
   .recbar.on { display:flex; }
   .dot { width:12px; height:12px; border-radius:50%; background:var(--bad); animation:blink 1s infinite; }
   @keyframes blink { 50% { opacity:.2; } }
-  .tally { display:grid; grid-template-columns:auto auto auto; gap:2px 16px; font-variant-numeric:tabular-nums; }
-  .tally b { font-size:22px; }
   h2 { font-size:14px; margin:0 0 8px; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:.05em; }
 </style>
 </head>
 <body>
 <main>
-  <section id="prompt" class="prep">
-    <div class="msg" id="pmsg">Walk test not running</div>
-    <div class="cd" id="pcd"></div>
-    <div class="sub" id="psub">Check the view below, then press Start walk test. Left/right mean as seen on this image.</div>
-  </section>
-
   <div>
     <div class="pausebar" id="pausebar">IMAGE PAUSED<small id="pausesub"></small></div>
     <div class="view">
@@ -77,7 +60,7 @@
       </div>
       <div class="row" style="margin-top:8px">
         <button class="ghost" id="reset">Reset counts</button>
-        <span class="note" id="resetnote">Every walk test also starts from 0.</span>
+        <span class="note" id="resetnote">Every clip also starts from 0.</span>
       </div>
       <div class="row" style="margin-top:8px">
         <button class="ghost" id="calib">Calibrate background</button>
@@ -109,17 +92,6 @@
         slow it down. (Old firmware: each frame stalls the board ~1.5 s; Pause to let it run at full speed.)</p>
     </div>
     <div class="panel">
-      <h2>Walk test</h2>
-      <div class="row">
-        <button id="start">Start walk test</button>
-        <button id="stop">Stop</button>
-      </div>
-      <p class="note">About 5 minutes: 3 walks each way, alternating, so you never cross back through the view.
-        Left/right = <b>your own</b> left/right. A beep marks each new prompt. With the fast preview the image
-        stays live and every frame is saved to the session; with old firmware it pauses (one snapshot every 10 s
-        outside walks) so the board counts at full speed.</p>
-    </div>
-    <div class="panel">
       <h2>Record clip (ground truth)</h2>
       <div class="recbar" id="clipbar"><span class="dot"></span><span id="cliptxt">Recording clip</span></div>
       <div class="row" style="margin:8px 0">
@@ -133,36 +105,11 @@
         dataset/clips/&lt;place&gt;_&lt;time&gt;/. Keep clips short (30 s – 2 min). Then:
         <code>uv run python tools/annotate_clip.py</code> and <code>uv run python tools/clip_report.py</code>.</p>
     </div>
-    <div class="panel">
-      <h2>Record dataset</h2>
-      <div class="recbar" id="recbar"><span class="dot"></span><span id="rectxt">Recording</span></div>
-      <div class="row" style="margin:8px 0">
-        <button id="recP">Record person frames</button>
-        <button id="recN">Record empty / no-person frames</button>
-        <button class="ghost" id="recStop">Stop recording</button>
-      </div>
-      <div class="tally">
-        <span></span><span class="note">total</span><span class="note">this run</span>
-        <span>person</span><b id="tP">0</b><span id="rP">0</span>
-        <span>negative</span><b id="tN">0</b><span id="rN">0</span>
-      </div>
-      <p class="note"><span id="skip">0</span> unchanged frames skipped. Saved to <span id="dsdir">sessions/board_cam</span>/.
-        Negatives matter as much as people: laptop, chair, lamp, empty room, different light.</p>
-    </div>
   </div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let shownSeq = -1, loading = false, lastPhase = null, audio = null;
-
-function beep(freq) {
-  if (!audio) return;
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
-  g.gain.setValueAtTime(0.25, audio.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.35);
-  o.start(); o.stop(audio.currentTime + 0.35);
-}
+let shownSeq = -1, loading = false;
 
 function loadFrame(seq) {
   if (loading || seq === shownSeq) return;
@@ -190,12 +137,10 @@ async function tick() {
     const paused = !st.streaming && st.seq > 0;
     $("pausebar").classList.toggle("on", paused);
     $("pausesub").textContent = "Last frame " + (st.age ?? "–") + " s old. Boxes and counts are live (orange); the picture is not. " +
-      (st.next_snap !== null ? (st.test && st.test.kind.startsWith("walk") ? "No snapshot during WALK phases." :
-        "Next snapshot in " + Math.ceil(st.next_snap) + " s.") :
-        (st.fast ? "Press Live to stream (fast preview: the board is not slowed)." :
-                   "Press Live to stream (slows the board to ~0.65 fps)."));
+      (st.fast ? "Press Live to stream (fast preview: the board is not slowed)." :
+                 "Press Live to stream (slows the board to ~0.65 fps).");
     $("resetnote").textContent = st.reset_pending ? "Sending reset…" :
-      (st.reset_seen ? "Board reset its counts at " + st.reset_seen + "." : "Every walk test also starts from 0.");
+      (st.reset_seen ? "Board reset its counts at " + st.reset_seen + "." : "Every clip also starts from 0.");
     $("calibnote").textContent = st.calib_pending ? "Sending calibrate…" :
       (st.calib_seen ? "Board started learning at " + st.calib_seen + " (room must be empty)." :
        "Room must be empty for ~1 s. Red dashed boxes = dropped as background.");
@@ -205,17 +150,11 @@ async function tick() {
       (st.bg_event ? ` · ${st.bg_event[1] === "light" ? "lighting change" : "learned"} at ${st.bg_event[0]}` : "")
       : "Background: – (no EG_BG lines: firmware without the gate, or not in run mode)";
     $("live").classList.toggle("sel", st.stream_on); $("pause").classList.toggle("sel", !st.stream_on);
-    $("recbar").classList.toggle("on", !!st.record);
     $("clipbar").classList.toggle("on", !!st.clip);
     curClip = st.clip ? st.clip.name : null;
     $("clipDiscard").disabled = !st.clip;
     showRecent(st.recent_clips || []);
     if (st.clip) $("cliptxt").textContent = `Recording clip ${st.clip.dir} · ${st.clip.frames} frames · ${st.clip.seconds} s`;
-    $("rectxt").textContent = st.record === "person" ? "Recording PERSON frames" :
-                              "Recording NO-PERSON frames (keep people out of view)";
-    $("tP").textContent = st.rec_total.person; $("tN").textContent = st.rec_total.negative;
-    $("rP").textContent = st.rec_run.person; $("rN").textContent = st.rec_run.negative;
-    $("skip").textContent = st.rec_skipped; $("dsdir").textContent = st.dataset;
     $("spis").textContent = st.spis + (st.spis_tune ? " · " + st.spis_tune : "");
     $("spis").className = st.spis === "streaming" ? "s-ok" : "s-warn";
     $("uart").textContent = st.uart; $("uart").className = st.uart.startsWith("run mode") ? "s-ok" : "s-warn";
@@ -232,29 +171,11 @@ async function tick() {
     $("stale").textContent = st.seq === 0 ? "No frame yet: " + st.spis : "Frame is " + st.age + " s old: " + st.spis;
     if (st.seq > 0) loadFrame(st.seq);
 
-    const t = st.test, p = $("prompt");
-    if (t) {
-      p.className = t.kind;
-      $("pmsg").textContent = t.prompt;
-      $("pcd").textContent = t.kind === "done" ? "" : Math.ceil(t.remaining);
-      $("psub").textContent = t.index >= 0 && t.kind !== "done" ? `Step ${t.index + 1} of ${t.n}` :
-                              (t.kind === "done" ? "Logged to " + st.session : "");
-      const key = t.index + t.prompt;
-      if (key !== lastPhase) { beep(t.kind.startsWith("walk") ? 880 : 520); lastPhase = key; }
-    } else if (lastPhase !== null) {
-      p.className = "prep"; $("pmsg").textContent = "Walk test stopped"; $("pcd").textContent = "";
-      $("psub").textContent = ""; lastPhase = null;
-    }
   } catch (e) {
     $("spis").textContent = "web server not reachable"; $("spis").className = "s-warn";
   }
 }
 
-$("start").onclick = () => {
-  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
-  fetch("/start_test", {method: "POST"});
-};
-$("stop").onclick = () => fetch("/stop_test", {method: "POST"});
 $("reset").onclick = () => fetch("/reset_counts", {method: "POST"});
 $("calib").onclick = () => { if (confirm("Learn a new background now? Nobody may be in view for ~1 s.")) fetch("/calib_bg", {method: "POST"}); };
 $("live").onclick = () => fetch("/preview/on", {method: "POST"});
@@ -284,9 +205,6 @@ function showRecent(list) {
     box.appendChild(row);
   }
 }
-$("recP").onclick = () => fetch("/record/person", {method: "POST"});
-$("recN").onclick = () => fetch("/record/negative", {method: "POST"});
-$("recStop").onclick = () => fetch("/record/off", {method: "POST"});
 setInterval(tick, 200);
 tick();
 </script>

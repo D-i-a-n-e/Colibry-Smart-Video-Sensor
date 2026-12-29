@@ -6,10 +6,9 @@
 Writes into the run folder:
   <arch>.onnx         BatchNorm folded, padding folded, only Conv / Relu / Add
                       (nnpa-compiler, Aidge ONNX import, Netron for the report)
-  <arch>_deploy.npz   folded weights + spec + 8 reference inputs/outputs, read by
-                      to_tflite.py (TensorFlow only, no PyTorch needed there)
-  calib.npz           300 training images (uint8) for post-training quantization:
-                      the same set for Aidge (aidge_flow.py) and TFLite (to_tflite.py)
+  <arch>_deploy.npz   folded weights + spec + 8 reference inputs/outputs
+  calib.npz           300 training images (uint8) for the Aidge post-training
+                      quantization (aidge_flow.py)
 and checks that the folded model computes the same thing as the trained one.
 """
 from __future__ import annotations

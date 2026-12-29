@@ -155,18 +155,14 @@
 
 /* ---- Low-power mode (stage C) ------------------------------------------
  * make all lp=N  (N = 0..5, cumulative; lp=5 is the full EG_LOW_POWER build).
- * Each step is a separate build so the PPK2 can measure what it saves
- * (docs/power.md).
+ * Each step is a separate build (docs/power.md).
  *   0  bench firmware: UART log, PC preview, 15 fps, BLE 300 ms continuous
  *   1  quiet: printf compiled out (uart_printf=0, UART clock off), no LED
  *   2  no PC link: SPIS DMA off, no preview buffer (19.2 kB), no PC commands,
  *      no frame statistics; RTC tick EG_LP_TICK_MS (wakes less often)
  *   3  frame readout waited for in LOW_POWER_CLOCK_SLOW_MODE (CPU halted,
  *      PLL slowed, as in the vendor example) instead of a 1 ms polling loop
- *   4  BLE heartbeat timed by the RTC instead of a frame count. (This step
- *      was an adaptive frame rate, 1 or 3 fps while nobody is in view: it
- *      was removed, the final firmware runs EG_VIDEO_FPS all the time,
- *      docs/power.md "Final frame rate: 15 fps".)
+ *   4  BLE heartbeat timed by the RTC instead of a frame count
  *   5  BLE in bursts: advertise EG_LP_BLE_BURST_MS after each message, then
  *      stop (the nRF app always advertises at 300 ms and has no opcode to
  *      change it); heartbeat every EG_LP_BLE_HEARTBEAT_MS

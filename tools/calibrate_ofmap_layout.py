@@ -7,8 +7,8 @@
    is checked against the bitstream of the model given below. The firmware grabs one camera frame,
    runs the NNPA, and dumps the raw NNPA input and output memory.
 2. Run, with the model whose .nnpa is in flash:
-     .venv-gpu/bin/python tools/calibrate_ofmap_layout.py uart_calib.log aidge:results/archs/eg_v2
-     uv run python tools/calibrate_ofmap_layout.py uart_calib.log model/edgeguard_v3_uint8.tflite
+     .venv-gpu/bin/python tools/calibrate_ofmap_layout.py uart_calib.log aidge:results/archs/eg_v2 \
+         --nnpa model/edgeguard_v3_aidge.nnpa
 
 The script rebuilds the exact camera frame the NNPA saw, runs the same frame
 through the quantized model on the PC (Aidge network or TFLite model, see
